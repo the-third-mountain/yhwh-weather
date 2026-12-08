@@ -1,0 +1,9 @@
+<resources>
+    <style name="WeatherTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#141C19</item>
+        <item name="android:statusBarColor">#141C19</item>
+        <item name="android:navigationBarColor">#141C19</item>
+        <item name="android:colorAccent">#D5BB87</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
+</resources>
