@@ -1,9 +1,18 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="app_name">YHWH Weather</string>
+    <string name="yhwh_choose_city">Abe. Give me a city or a postal code.</string>
+    <string name="yhwh_cloud">Abe. I left the cloud on.</string>
+    <string name="yhwh_fire">Abe. I may have set it to broil.</string>
+    <string name="yhwh_cold">Abe. I put the world in the ©LD drawer.</string>
+    <string name="yhwh_clear">Abe. I’m leaving the big light on.</string>
+    <color name="launcher_night">#0B0C10</color>
+
     <style name="WeatherTheme" parent="android:style/Theme.Material.NoActionBar">
-        <item name="android:windowBackground">#141C19</item>
-        <item name="android:statusBarColor">#141C19</item>
-        <item name="android:navigationBarColor">#141C19</item>
-        <item name="android:colorAccent">#D5BB87</item>
+        <item name="android:windowBackground">@color/launcher_night</item>
+        <item name="android:windowSplashScreenBackground" tools:targetApi="s">@color/launcher_night</item>
+        <item name="android:statusBarColor">#17131C</item>
+        <item name="android:navigationBarColor">@color/launcher_night</item>
+        <item name="android:colorAccent">#FF8588</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>

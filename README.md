@@ -1,6 +1,6 @@
-# Cloud and Fire
+# YHWH Weather
 
-Cloud and Fire is a native Android weather app. Search by city or postal code
+YHWH Weather is a native Android weather app. Search by city or postal code
 to see current conditions, the next eight hours, and a seven-day forecast. Tap
 the unit button to switch between Fahrenheit and Celsius. A successful
 forecast stays readable when the network is unavailable.

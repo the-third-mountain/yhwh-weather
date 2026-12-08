@@ -7,9 +7,12 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.LayerDrawable;
 import android.graphics.drawable.RippleDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.format.DateFormat;
 import android.view.Gravity;
@@ -36,12 +39,15 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public final class WeatherActivity extends Activity {
-    private static final int PAPER = 0xff141c19;
-    private static final int PANEL = 0xff222d26;
-    private static final int EDGE = 0xff394939;
-    private static final int INK = 0xfff3e8d0;
-    private static final int MUTED = 0xffbdc8b6;
-    private static final int ACCENT = 0xffe3c68e;
+    private static final int PAPER = 0xff0b0c10;
+    private static final int PANEL = 0xff151922;
+    private static final int EDGE = 0xff333f54;
+    private static final int INK = 0xfffaf2f1;
+    private static final int MUTED = 0xffc2c7d2;
+    private static final int ACCENT = 0xffff8588;
+    private static final int CLOUD = 0xffa9c9f3;
+    private static final int FROST = 0xffbce2f5;
+    private static final Typeface SERIF = Typeface.create("serif", Typeface.NORMAL);
     private static final int MATCH = -1, WRAP = -2;
     private static final long FRESHNESS = 15 * 60 * 1000;
     private final ExecutorService requests = Executors.newFixedThreadPool(2);
@@ -71,7 +77,8 @@ public final class WeatherActivity extends Activity {
         }
 
         ScrollView root = new ScrollView(this);
-        root.setBackgroundColor(PAPER);
+        root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            new int[] { 0xff17131c, PAPER }));
         root.setFillViewport(true);
         root.setFitsSystemWindows(true);
         FrameLayout cap = new FrameLayout(this);
@@ -104,8 +111,8 @@ public final class WeatherActivity extends Activity {
     private void render() {
         page.removeAllViews();
         LinearLayout header = row();
-        TextView title = text("Cloud and Fire", 26, INK);
-        title.setTypeface(Typeface.create("serif", Typeface.NORMAL));
+        TextView title = text(getString(R.string.app_name), 28, INK);
+        if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
         header.addView(title, new LinearLayout.LayoutParams(0, WRAP, 1));
         Button units = button(fahrenheit ? "°F" : "°C", false, () -> {
             fahrenheit = !fahrenheit;
@@ -117,16 +124,11 @@ public final class WeatherActivity extends Activity {
         page.addView(header);
 
         if (place == null) {
-            LinearLayout empty = card();
-            empty.setGravity(Gravity.CENTER_HORIZONTAL);
-            LinearLayout marks = row();
-            WeatherMark cloud = new WeatherMark(this, Weather.Mark.CLOUD);
-            WeatherMark fire = new WeatherMark(this, Weather.Mark.FIRE);
-            marks.addView(cloud, new LinearLayout.LayoutParams(dp(74), dp(86)));
-            marks.addView(fire, new LinearLayout.LayoutParams(dp(74), dp(86)));
-            empty.addView(marks, new LinearLayout.LayoutParams(WRAP, WRAP));
-            empty.addView(button("Choose a city", true, this::chooseCity));
-            empty.addView(text("Search for a city or postal code.", 14, MUTED), margin(12));
+            LinearLayout empty = scene(Weather.Mark.FIRE, Gravity.CENTER_VERTICAL);
+            empty.setMinimumHeight(dp(200));
+            empty.setGravity(Gravity.BOTTOM | Gravity.START);
+            empty.addView(button("Choose a city", true, this::chooseCity), new LinearLayout.LayoutParams(WRAP, WRAP));
+            empty.addView(text(getString(R.string.yhwh_choose_city), 14, INK), margin(8));
             page.addView(empty, margin(20));
             return;
         }
@@ -170,29 +172,52 @@ public final class WeatherActivity extends Activity {
     }
 
     private View currentCard() {
-        LinearLayout card = card();
-        LinearLayout hero = row();
-        LinearLayout readout = column();
-        TextView degrees = text(temperature(forecast.temperature()), 62, INK);
-        degrees.setTypeface(Typeface.create("serif", Typeface.NORMAL));
-        degrees.setIncludeFontPadding(false);
-        readout.addView(degrees);
-        readout.addView(text(Weather.description(forecast.code()), 18, ACCENT));
-        hero.addView(readout, new LinearLayout.LayoutParams(0, WRAP, 1));
         Weather.Mark mark = Weather.mark(forecast.code(), forecast.temperature());
-        hero.addView(new WeatherMark(this, mark), new LinearLayout.LayoutParams(dp(102), dp(96)));
+        LinearLayout card = column();
+        card.setBackground(shape(PANEL, EDGE, 20));
+        LinearLayout hero = scene(mark, Gravity.BOTTOM);
+        hero.setMinimumHeight(dp(164));
+        hero.setGravity(Gravity.CENTER_VERTICAL);
+        TextView degrees = text(temperature(forecast.temperature()), 66, INK);
+        degrees.setTypeface(SERIF);
+        degrees.setIncludeFontPadding(false);
+        hero.addView(degrees);
+        LinearLayout condition = row();
+        condition.addView(new WeatherMark(this, mark), new LinearLayout.LayoutParams(dp(43), dp(38)));
+        TextView description = text(Weather.description(forecast.code()), 18, switch (mark) {
+            case CLOUD -> CLOUD;
+            case COLD -> FROST;
+            case FIRE, SUN -> ACCENT;
+        });
+        LinearLayout.LayoutParams descriptionSpace = new LinearLayout.LayoutParams(0, WRAP, 1);
+        descriptionSpace.setMarginStart(dp(4));
+        condition.addView(description, descriptionSpace);
+        hero.addView(condition, margin(4));
         card.addView(hero);
         String wind = Double.isFinite(forecast.wind())
             ? Math.round(forecast.wind() * (fahrenheit ? 0.621371 : 1)) + (fahrenheit ? " mph" : " km/h") : "—";
         String humidity = forecast.humidity() < 0 ? "—" : forecast.humidity() + "%";
-        LinearLayout details = row();
-        metric(details, "Feels like", temperature(forecast.feelsLike()));
-        metric(details, "Wind", wind);
-        metric(details, "Humidity", humidity);
-        card.addView(details, margin(18));
+        LinearLayout details = column();
+        details.setPadding(dp(16), dp(12), dp(16), dp(14));
+        int message = switch (mark) {
+            case CLOUD -> R.string.yhwh_cloud;
+            case FIRE -> R.string.yhwh_fire;
+            case COLD -> R.string.yhwh_cold;
+            case SUN -> R.string.yhwh_clear;
+        };
+        TextView note = text(getString(message), 16, INK);
+        note.setTypeface(SERIF, Typeface.ITALIC);
+        details.addView(note);
+        LinearLayout metrics = row();
+        metrics.setGravity(Gravity.TOP);
+        metric(metrics, "Feels like", temperature(forecast.feelsLike()));
+        metric(metrics, "Wind", wind);
+        metric(metrics, "Humidity", humidity);
+        details.addView(metrics, margin(12));
         String timestamp = forecast.at().format(DateTimeFormatter.ofPattern(
             DateFormat.is24HourFormat(this) ? "MMM d · HH:mm" : "MMM d · h:mm a", Locale.getDefault()));
-        card.addView(text("As of " + timestamp + " local time", 12, MUTED), margin(16));
+        details.addView(text("As of " + timestamp + " local time", 12, MUTED), margin(10));
+        card.addView(details);
         return card;
     }
 
@@ -205,10 +230,11 @@ public final class WeatherActivity extends Activity {
 
     private View hourly() {
         LinearLayout section = column();
-        section.addView(text("Next eight hours", 19, INK));
+        section.addView(sectionTitle("Next eight hours"));
         HorizontalScrollView strip = new HorizontalScrollView(this);
         strip.setHorizontalScrollBarEnabled(false);
         LinearLayout hours = row();
+        hours.setGravity(Gravity.TOP);
         DateTimeFormatter format = DateTimeFormatter.ofPattern(
             DateFormat.is24HourFormat(this) ? "HH:mm" : "h a", Locale.getDefault());
         for (Weather.Hour hour : forecast.hours()) {
@@ -217,12 +243,12 @@ public final class WeatherActivity extends Activity {
             item.setBackground(shape(PANEL, EDGE, 13));
             item.setPadding(dp(4), dp(10), dp(4), dp(10));
             String time = hour.at().format(format);
-            item.addView(text(time, 13, MUTED));
+            item.addView(text(time, 13, MUTED), new LinearLayout.LayoutParams(WRAP, WRAP));
             item.addView(new WeatherMark(this, Weather.mark(hour.code(), hour.temperature())),
                 new LinearLayout.LayoutParams(dp(37), dp(37)));
-            item.addView(text(temperature(hour.temperature()), 16, INK));
+            item.addView(text(temperature(hour.temperature()), 16, INK), new LinearLayout.LayoutParams(WRAP, WRAP));
             String rain = rainChance(hour.precipitation());
-            item.addView(text(rain, 12, ACCENT));
+            item.addView(text(rain, 12, CLOUD), new LinearLayout.LayoutParams(WRAP, WRAP));
             item.setContentDescription(time + ", " + Weather.description(hour.code()) + ", "
                 + temperature(hour.temperature()) + ", precipitation " + rain);
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(dp(77), WRAP);
@@ -236,7 +262,7 @@ public final class WeatherActivity extends Activity {
 
     private View daily() {
         LinearLayout box = card();
-        box.addView(text("Seven days", 19, INK));
+        box.addView(sectionTitle("Seven days"));
         LinearLayout key = row();
         key.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         addAligned(key, "Rain", MUTED, 48);
@@ -252,11 +278,11 @@ public final class WeatherActivity extends Activity {
             line.addView(new WeatherMark(this, Weather.mark(day.code(), day.high())),
                 new LinearLayout.LayoutParams(dp(36), dp(36)));
             String rain = rainChance(day.precipitation());
-            addAligned(line, rain, MUTED, 48);
+            addAligned(line, rain, CLOUD, 48);
             String low = temperature(day.low());
             String high = temperature(day.high());
-            addAligned(line, low, MUTED, 40);
-            addAligned(line, high, INK, 40);
+            addAligned(line, low, FROST, 40);
+            addAligned(line, high, ACCENT, 40);
             line.setContentDescription(label + ", " + Weather.description(day.code()) + ", precipitation "
                 + rain + ", low " + low + ", high " + high);
             box.addView(line, margin(5));
@@ -404,6 +430,41 @@ public final class WeatherActivity extends Activity {
         layout.setBackground(shape(PANEL, EDGE, 20));
         layout.setPadding(dp(16), dp(16), dp(16), dp(16));
         return layout;
+    }
+
+    private LinearLayout scene(Weather.Mark mark, int horizonGravity) {
+        LinearLayout layout = column();
+        int skyColor = switch (mark) {
+            case CLOUD -> 0xff213752;
+            case FIRE -> 0xff531d29;
+            case COLD -> 0xff1c3142;
+            case SUN -> 0xff342637;
+        };
+        int horizonColor = switch (mark) {
+            case CLOUD -> CLOUD;
+            case COLD -> FROST;
+            case FIRE, SUN -> ACCENT;
+        };
+        GradientDrawable sky = new GradientDrawable(GradientDrawable.Orientation.BL_TR,
+            new int[] { PAPER, skyColor });
+        sky.setCornerRadius(dp(20));
+        sky.setStroke(dp(1), EDGE);
+        Drawable horizon = getDrawable(R.drawable.mountain_horizon).mutate();
+        horizon.setTint(horizonColor);
+        LayerDrawable scene = new LayerDrawable(new Drawable[] { sky, horizon });
+        scene.setLayerSize(1, dp(200), dp(128));
+        scene.setLayerGravity(1, Gravity.END | horizonGravity);
+        scene.setLayerInsetEnd(1, dp(10));
+        layout.setBackground(scene);
+        layout.setPadding(dp(16), dp(12), dp(16), dp(16));
+        return layout;
+    }
+
+    private TextView sectionTitle(String title) {
+        TextView view = text(title, 21, INK);
+        view.setTypeface(SERIF);
+        if (Build.VERSION.SDK_INT >= 28) view.setAccessibilityHeading(true);
+        return view;
     }
 
     private LinearLayout.LayoutParams margin(int top) {
